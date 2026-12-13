@@ -72,7 +72,7 @@ zipped = compress 1 GB using gzip
 network_time = transfer 500 KB across regional gigabit
 mean_cost = average of $100, $200, $300
 rough = 1234567 as napkin
-exact = 5024.97 as precise
+exact = 1234567.891 as precise
 big = 1.5M
 flour = 2/3 cup
 ```
@@ -95,19 +95,18 @@ team_cost = salary * headcount
 |------|-------|--------------|---------------|
 | No comments | `x = 20 # note` | Prose | `x = 20` |
 | No trailing words | `$100 budget` | Error | `budget = $100` |
-| Names are one word | `monthly cost = 4`, `monthly-cost = 4` | Prose | `monthly_cost = 4` |
-| Multiply with `*` only | `3 x 4`, `2(3)` | Error | `3 * 4` |
+| Names are one word | `monthly cost = 4`, `monthly-cost = 4` | Prose, with a warning | `monthly_cost = 4` |
+| No implicit multiplication | `2(3)`, `3x` for a variable `x` | Error | `2 * 3`, `3 * x` (`3 x 4` also works) |
 | Variables are immutable | `x = 1` then `x = 2` | Error | `x2 = 2` |
 | Spaces around `/` matter | `1/3` vs `1 / 3` | Exact fraction vs `0.3333` | Pick on purpose |
-| Minus before `^` | `-3^2` | `9` | `-(3^2)` for `-9` |
-| Data sizes are binary | `1 GB in MB` | `1,024 MB` | Expect binary |
+| `^` before a leading minus | `-3^2` | `-9` | `(-3)^2` for `9` |
+| Data sizes are decimal | `1 GB in MB` | `1,000 MB` | `GiB`/`MiB` for binary; `Mb`/`Gb` are bits |
 | Cups are 240 mL | `1 cup in mL` | `240 mL` | Expect 240 mL |
 | A rate times a number is a rate | `$389/month * 12` | `$4,668.00/month` | `$389/month over 1 year` gives `$4,668.00` |
-| Like divided by like | `$300 / $100` | Error | `number($300) / number($100)` (same units only) |
 | Mixed currencies | `$100 + €50` | Error | `$100 + (€50 in USD)` with an `exchange` rate |
 | Growth periods are counts | `compound $1000 by 5% over 10 years` | Error | `compound $1000 by 5% over 10` |
 | `sqrt` takes plain numbers | `sqrt($100)` | Error | `sqrt(number($100))` |
-| Display is rounded and rescaled | `5024.97` | Shows `5.03K` | Read `numeric_value`, or `as precise` |
+| Display is rounded and rescaled | `1234567.891` | Shows `1.235M` | Read `numeric_value`, or `as precise` |
 | Units can rescale on display | `4 cups` | May show `1 qt` | Read `numeric_value` and `unit` |
 | Quantity division keeps the unit | `343 customers / 10` | `34.3 customers` | `343 customers at 10 customers per server` gives `35 server` |
 

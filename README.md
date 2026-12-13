@@ -44,7 +44,7 @@ curl -sL --create-dirs -o .gemini/skills/calcmark/SKILL.md \
 Once installed, your agent knows how to:
 
 - **Run calculations** — `printf 'compound $10000 by 7%% over 30\n' | cm --format json --strict`
-- **Avoid the silent failures** — lines that fall back to prose, comments, multi-word names, binary data units, rounded display values
+- **Avoid the silent failures** — lines that fall back to prose, comments, multi-word names, bits vs bytes, rounded display values
 - **Write `.cm` documents** as auditable research artifacts with prose and calculations
 - **Convert to deliverables** — `cm convert budget.cm --to=html -o budget.html`
 - **Use domain-specific functions** — capacity planning, storage I/O, network latency, compound growth, depreciation
