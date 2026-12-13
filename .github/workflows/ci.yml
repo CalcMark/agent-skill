@@ -19,9 +19,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
-      # GOPROXY=direct: the module proxy caches what @main points to, so a
-      # just-merged change can be missing for a while.
-      - run: go install github.com/CalcMark/go-calcmark/v2/cmd/calcmark@main
-        env:
-          GOPROXY: direct
-      - run: ./scripts/check-examples.sh "$(go env GOPATH)/bin/calcmark"
+      # Build from a clone of main: `go install ...@main` goes through the
+      # module proxy and checksum database, which lag a fresh merge.
+      - uses: actions/checkout@v4
+        with:
+          repository: CalcMark/go-calcmark
+          path: go-calcmark
+      - run: cd go-calcmark && go build -o "$RUNNER_TEMP/cm" ./cmd/calcmark
+      - run: ./scripts/check-examples.sh "$RUNNER_TEMP/cm"
