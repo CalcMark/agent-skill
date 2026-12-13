@@ -53,14 +53,14 @@ hosting_annual = hosting * 12
 
 Infrastructure cost grows ~8% per year with usage:
 
-hosting_year_3 = compound hosting_annual by 8% over 3 years
+hosting_year_3 = compound hosting_annual by 8% over 3
 
 ## Equipment Depreciation
 
 Laptops and office equipment lose value on a declining balance:
 
 equipment = $48000
-depreciate equipment by 25% over 3 years
+depreciate equipment by 25% over 3
 
 ## European Sales Office
 

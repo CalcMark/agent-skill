@@ -1,131 +1,148 @@
 # CalcMark Agent Skill
 
-CalcMark is a calculation language that blends CommonMark markdown with inline calculations -- budgets, capacity plans, cost models, project estimates. Think "spreadsheet meets markdown."
+CalcMark is a plain-text language that mixes Markdown prose with live calculations: units, currencies, dates, rates and percentages. Use it for budgets, capacity plans, cost models, estimates and recipes, especially when a person will read or edit the result.
 
-Full reference: https://calcmark.org/docs/agent-integration/
+This file is self-contained. The full reference is at https://calcmark.org/docs/agent-integration/ and an index for language models is at https://calcmark.org/llms.txt, but you do not need them for normal use.
 
-## Installation
+## The one thing to know
+
+Each line is either a **calculation** or **Markdown prose**. A line that does not parse as a calculation silently becomes prose: no error, exit code 0, and no result for that line. CalcMark has **no comment syntax**, so `x = 20 # note` is prose.
+
+So always:
+
+1. Write calculation lines with nothing else on them. Put explanations on their own prose lines.
+2. Evaluate with `--format json --strict`. `--strict` exits non-zero when a line looks like a calculation but became prose.
+3. Confirm every line you meant as a calculation appears in a `results` array. Read `numeric_value` and `unit`, not the display `value`.
+4. If you are unsure what a construct does, run it. Do not guess.
+
+## Install
 
 ```bash
-cm version  # check if installed
-brew install calcmark/tap/calcmark  # macOS / Linux
+cm version                            # check if installed
+brew install calcmark/tap/calcmark    # macOS / Linux; ask the user first
 ```
 
-## Syntax
+## Run
+
+Use `printf` (bash's `echo` does not expand `\n`), or a quoted heredoc so the shell leaves `$` alone:
+
+```bash
+printf 'price = $100\ntotal = price * 12\n' | cm --format json --strict
+
+cm --format json --strict <<'CM'
+servers = 50000 req/s at 2000 req/s per server with 25% buffer
+cost = $450 * servers
+CM
+
+cm eval budget.cm --format json --strict          # a file
+cm convert report.cm --to=html -o report.html     # a deliverable
+cm help functions                                  # runtime discovery (also: constants, frontmatter, --all)
+```
+
+## Syntax that works
+
+Every line below is a valid calculation:
 
 ```calcmark
-price = $100                                          # currency
-total = price * 12                                    # arithmetic
-marked_up = price + 15%                               # percentage widening
-marathon = 42.195 km in miles                         # unit conversion
-€4500 in USD                                          # currency conversion (needs exchange frontmatter)
-deadline = Jun 30 2026                                # dates
-remaining = deadline - today                          # date arithmetic
-2 weeks from today                                    # relative dates
-api_rate = 1200 req/s                                 # rates
-daily_requests = api_rate over 1 day                  # rate accumulation
-1200 req/s per minute                                 # rate conversion (NL)
-servers = 50000 req/s at 2000 req/s per server        # capacity planning
-compound $10000 by 7% monthly over 30 years           # compound growth
-depreciate $50000 by 15% over 5 years                 # depreciation
-grow $500 by $100 over 36                             # linear growth
-read 100 MB from ssd                                  # storage I/O
-compress 1 GB using gzip                              # compression time
-transfer 500 KB across regional gigabit               # network transfer
-average of $100, $200, $300                           # aggregation
-1234567 as napkin                                     # napkin math (~1.2M)
-10K   5M   2B   1.5T                                  # multiplier suffixes
+price = $100
+total = price * 12
+marked_up = price + 15%
+discounted = $250 - 20%
+share = 15% of $2000
+marathon = 42.195 km in miles
+deadline = Jan 15 2027
+remaining = deadline - today
+launch = today + 90 days
+review = 2 weeks from today
+api_rate = 1200 req/s
+daily_requests = api_rate over 1 day
+per_minute = 1200 req/s per minute
+servers = 50000 req/s at 2000 req/s per server with 25% buffer
+savings = compound $10000 by 7% over 30
+monthly_savings = compound $10000 by 7% monthly over 30 years
+equipment = depreciate $50000 by 15% over 5 to $5000
+subscribers = grow 500 by 100 over 36
+disk_time = read 100 MB from ssd
+zipped = compress 1 GB using gzip
+network_time = transfer 500 KB across regional gigabit
+mean_cost = average of $100, $200, $300
+rough = 1234567 as napkin
+exact = 5024.97 as precise
+big = 1.5M
+flour = 2/3 cup
 ```
 
-### Smart Type Handling
+Explain values in prose on separate lines, and put numbers into sentences with `{{variable}}` (the variable may be defined later):
 
-- `$49 * 2500 customers` → `$122,500.00` (currency * quantity = currency)
-- `$100 + 15%` → `$115.00` (percentage widening)
-- Use `number()` only for dimensionless ratios: `number(ltv) / number(cac)`
+```calcmark
+# Team budget
 
-### Frontmatter
+The team costs {{team_cost}} a year.
 
-```yaml
+salary = $120000
+headcount = 4
+team_cost = salary * headcount
+```
+
+## Rules that trip agents
+
+| Rule | Wrong | What happens | Write instead |
+|------|-------|--------------|---------------|
+| No comments | `x = 20 # note` | Prose | `x = 20` |
+| No trailing words | `$100 budget` | Error | `budget = $100` |
+| Names are one word | `monthly cost = 4`, `monthly-cost = 4` | Prose | `monthly_cost = 4` |
+| Multiply with `*` only | `3 x 4`, `2(3)` | Error | `3 * 4` |
+| Variables are immutable | `x = 1` then `x = 2` | Error | `x2 = 2` |
+| Spaces around `/` matter | `1/3` vs `1 / 3` | Exact fraction vs `0.3333` | Pick on purpose |
+| Minus before `^` | `-3^2` | `9` | `-(3^2)` for `-9` |
+| Data sizes are binary | `1 GB in MB` | `1,024 MB` | Expect binary |
+| Cups are 240 mL | `1 cup in mL` | `240 mL` | Expect 240 mL |
+| A rate times a number is a rate | `$389/month * 12` | `$4,668.00/month` | `$389/month over 1 year` gives `$4,668.00` |
+| Like divided by like | `$300 / $100` | Error | `number($300) / number($100)` (same units only) |
+| Mixed currencies | `$100 + €50` | Error | `$100 + (€50 in USD)` with an `exchange` rate |
+| Growth periods are counts | `compound $1000 by 5% over 10 years` | Error | `compound $1000 by 5% over 10` |
+| `sqrt` takes plain numbers | `sqrt($100)` | Error | `sqrt(number($100))` |
+| Display is rounded and rescaled | `5024.97` | Shows `5.03K` | Read `numeric_value`, or `as precise` |
+| Units can rescale on display | `4 cups` | May show `1 qt` | Read `numeric_value` and `unit` |
+| Quantity division keeps the unit | `343 customers / 10` | `34.3 customers` | `343 customers at 10 customers per server` gives `35 server` |
+
+## Frontmatter
+
+CalcMark reads `exchange`, `globals`, `scale`, `convert_to`, `measurement`, `fiscal_year_starts` and `calendar_year_offset`. Other keys pass through.
+
+```calcmark
 ---
-title: Budget Analysis
-locale: en-US
 globals:
-  tax_rate: 0.32
+  headcount: 15
 exchange:
-  USD_EUR: 0.92
   EUR_USD: 1.09
 ---
+salary = $120000
+team_cost = salary * @globals.headcount
+budget = €4500
+budget_usd = budget in USD
 ```
 
-Reference globals: `tax = income * @globals.tax_rate`
+`EUR_USD: 1.09` means 1 EUR = 1.09 USD. If you look up a rate, tell the user the rate and its date. `scale: {factor: 2, unit_categories: [Volume, Mass]}` doubles a recipe but not its oven temperature. Fiscal quarters (`FQ1`, `FY2027`) need `fiscal_year_starts: july` (or another month).
 
-### Template Interpolation
+## JSON output
 
-Embed results in prose: `The project costs {{total_cost}}.`
+`{"blocks": [...]}`. Each block has `type` `"calculation"` or `"text"`. Calculation results have `source`, `value` (display), `type`, `numeric_value`, `unit`, `variable`, or `error` when the line failed.
 
-## CLI Patterns
+- A failed line: stdout is still full JSON, the result has `error`, stderr has `Error: ...`, exit code 1.
+- A line that fell back to prose: the text block has a `diagnostics` entry with `"severity": "warning"` (usually `LIKELY_CALCULATION`). Exit code 0, or 1 with `--strict`.
+- stdout is valid JSON in every case. Parse it before deciding what went wrong.
 
-```bash
-echo "compound $10000 by 7% over 30 years" | cm --format json   # one-liner
-cm eval budget.cm --format json                                   # file
-cm convert report.cm --to=html -o report.html                     # HTML output
-cm help functions                                                 # runtime discovery
-```
+## Good workflow
 
-## Workflow Patterns
-
-1. **Quick calc**: pipe one-liner, extract `numeric_value` from JSON
-2. **Research artifact**: write `.cm` file, `cm eval` for JSON evidence
-3. **Document deliverable**: write `.cm` with `{{templates}}`, `cm convert --to=html`
-
-## JSON Output
-
-Array of blocks (`"calculation"` or `"text"`). Each calculation result has: `source`, `value`, `type`, `numeric_value`, `variable`, `unit`.
-
-**Errors** go to stderr (not JSON). Check exit code.
-**Silent misinterpretation**: if output has `"type": "text"` where you expected calculations, the expression was treated as prose.
-
-## Common Pitfalls
-
-### Variables Are Immutable
-
-Variables cannot be reassigned within a document. This will error:
-
-```calcmark
-x = 10
-x = 20   # ERROR: cannot reassign 'x'
-```
-
-Use distinct variable names for each calculation step.
-
-### Unit Propagation
-
-Arithmetic preserves the numerator's unit. Raw division can produce unexpected units:
-
-```calcmark
-customers = 343 customers
-servers_raw = customers / 10   # Result: 34.3 customers (NOT servers!)
-```
-
-Use the NL `capacity` form instead:
-
-```calcmark
-servers = 343 customers at 10 customers per server   # Result: 35 server ✓
-```
-
-### Prefer NL Forms Over Raw Arithmetic
-
-Built-in NL functions handle rounding, units, and edge cases. Run `cm help functions` to see all available forms. Key examples:
-
-- **Capacity**: `demand at cap per unit` instead of manual division
-- **Growth**: `compound P by R over T` or `grow S by X over N` instead of manual formulas
-- **Rates**: `rate over duration` instead of manual multiplication
-
-### Error Output Goes to stderr
-
-Errors are plain text on stderr, not JSON. Always check the exit code before parsing output as JSON.
+1. Put assumptions first as named values (or `globals`), each with a short prose line explaining where it came from.
+2. Derive everything else from those names, so the user can change one number and the whole document updates.
+3. Use `{{variable}}` in prose instead of copying numbers into sentences.
+4. Run `cm eval file.cm --format json --strict` and fix every error and warning before handing it over.
+5. For a deliverable, `cm convert file.cm --to=html -o file.html` or `--to=md`.
 
 ## Security
 
-- Ask the user before installing `cm`
-- Write `.cm` files only in the project directory or temp directory
+- Ask the user before installing `cm`.
+- Write `.cm` files only in the project directory or a temp directory.
+- Never modify shell profiles or global PATH, and never run `cm` with elevated privileges.
