@@ -16,13 +16,24 @@ CHECK=false
 
 # --- Platform definitions ------------------------------------------------
 # Each entry: output_path|frontmatter_file_function
-# Claude Code is maintained separately (different body, WebFetch-based).
+# Every platform shares the same self-contained body.
 
 platforms=(
+  "platforms/claude-code/.claude/skills/calcmark/SKILL.md|claude"
   "platforms/cursor/.cursor/rules/calcmark.mdc|cursor"
   "platforms/copilot-cli/.github/skills/calcmark/SKILL.md|copilot"
   "platforms/gemini-cli/.gemini/skills/calcmark/SKILL.md|gemini"
 )
+
+frontmatter_claude() {
+  cat <<'FM'
+---
+name: calcmark
+description: Use CalcMark to perform calculations, create computational documents, and produce analysis artifacts (.cm files, HTML, JSON, Markdown). Activate when the user needs cost modeling, capacity planning, date arithmetic, recipe scaling, bulk or individual unit conversion, napkin math, or any quantitative analysis.
+allowed-tools: Bash(cm:*), Bash(brew:*), Bash(which:*), Bash(uname:*), Bash(curl:*), Read, Write, Edit, WebFetch
+---
+FM
+}
 
 frontmatter_cursor() {
   cat <<'FM'
@@ -89,15 +100,6 @@ for entry in "${platforms[@]}"; do
     echo "Wrote: $outpath"
   fi
 done
-
-# Claude Code: just verify it exists (maintained separately)
-cc_path="platforms/claude-code/.claude/skills/calcmark/SKILL.md"
-if [[ ! -f "$ROOT/$cc_path" ]]; then
-  echo "MISSING: $cc_path (maintained separately)"
-  errors=$((errors + 1))
-else
-  echo "OK: $cc_path (maintained separately)"
-fi
 
 if $CHECK && [[ $errors -gt 0 ]]; then
   echo ""
